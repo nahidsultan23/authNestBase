@@ -324,7 +324,7 @@ export class AuthService {
       // Check if user is active
       if (user.status !== AuthStatus.Active) {
         res.statusCode = HttpStatus.FORBIDDEN;
-        res.message = 'Account is not active';
+        res.message = 'Account is inactive';
         res.errors = {
           status: [`Your account has been ${user.status.toLowerCase()}`],
         };
@@ -420,6 +420,26 @@ export class AuthService {
         res.message = 'Invalid or expired refresh token';
         res.errors = {
           refreshToken: ['The refresh token is invalid or has expired'],
+        };
+        return res;
+      }
+
+      // Verify the user still exists and is active
+      const user = await this.userModel.findOne({ _id: payload.id });
+      if (!user) {
+        res.statusCode = HttpStatus.UNAUTHORIZED;
+        res.message = 'Invalid or expired refresh token';
+        res.errors = {
+          refreshToken: ['The refresh token is invalid or has expired'],
+        };
+        return res;
+      }
+
+      if (user.status !== AuthStatus.Active) {
+        res.statusCode = HttpStatus.FORBIDDEN;
+        res.message = 'Account is inactive';
+        res.errors = {
+          status: [`Your account has been ${user.status.toLowerCase()}`],
         };
         return res;
       }
@@ -588,36 +608,6 @@ export class AuthService {
         res.errors = {
           verificationCode: [
             'The verification code is invalid or has expired.',
-          ],
-        };
-        return res;
-      }
-
-      const email = passwordResetRecord.email;
-
-      // Find user and check if they have local auth
-      const user = await this.userModel.findOne({ uniqueEmail: email });
-
-      if (!user) {
-        res.statusCode = HttpStatus.NOT_FOUND;
-        res.message = 'Account not found';
-        res.errors = {
-          email: ['The account associated with this email was not found.'],
-        };
-        return res;
-      }
-
-      // Check if user has local authentication
-      const hasLocalAuth = user.authProviders?.some(
-        (ap) => ap.type === AuthProviderType.Local,
-      );
-
-      if (!hasLocalAuth) {
-        res.statusCode = HttpStatus.FORBIDDEN;
-        res.message = 'Password reset not available';
-        res.errors = {
-          verificationCode: [
-            'This account uses alternative login methods instead of passwords. Please use those methods to access your account.',
           ],
         };
         return res;
